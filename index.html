@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>জাম্প গেম</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#333333">
+<style>
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: linear-gradient(#87CEEB, #E0F6FF);
+    font-family: sans-serif;
+    overflow: hidden;
+  }
+  h1 { color: #333; margin: 10px; }
+  canvas {
+    background: #E0F6FF;
+    border: 4px solid #333;
+    border-radius: 8px;
+  }
+  #score { font-size: 20px; margin: 5px; color: #333; }
+  #msg { font-size: 22px; color: red; height: 30px; }
+</style>
+</head>
+<body>
+<h1>🏃 জাম্প গেম</h1>
+<div id="score">স্কোর: 0</div>
+<canvas id="game" width="600" height="300"></canvas>
+<div id="msg"></div>
+<p>স্পেস বার বা উপরে ক্লিক করে জাম্প করুন। বাধা এড়িয়ে যান!</p>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const scoreEl = document.getElementById('score');
+const msgEl = document.getElementById('msg');
+
+const groundY = 250;
+
+const player = {
+  x: 50,
+  y: groundY,
+  width: 30,
+  height: 40,
+  vy: 0,
+  jumping: false
+};
+
+const GRAVITY = 0.8;
+const JUMP_FORCE = -14;
+
+let obstacles = [];
+let frame = 0;
+let score = 0;
+let gameOver = false;
+let speed = 5;
+
+function spawnObstacle() {
+  const height = 30 + Math.random() * 30;
+  obstacles.push({
+    x: canvas.width,
+    y: groundY + 40 - height,
+    width: 20,
+    height: height
+  });
+}
+
+function jump() {
+  if (!player.jumping && !gameOver) {
+    player.vy = JUMP_FORCE;
+    player.jumping = true;
+  }
+  if (gameOver) restart();
+}
+
+function restart() {
+  obstacles = [];
+  frame = 0;
+  score = 0;
+  speed = 5;
+  gameOver = false;
+  player.y = groundY;
+  player.vy = 0;
+  player.jumping = false;
+  msgEl.textContent = '';
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space') {
+    e.preventDefault();
+    jump();
+  }
+});
+canvas.addEventListener('mousedown', jump);
+canvas.addEventListener('touchstart', (e) => { e.preventDefault(); jump(); });
+
+function update() {
+  if (gameOver) return;
+
+  frame++;
+  if (frame % 90 === 0) spawnObstacle();
+  if (frame % 300 === 0) speed += 0.5;
+
+  player.vy += GRAVITY;
+  player.y += player.vy;
+  if (player.y > groundY) {
+    player.y = groundY;
+    player.vy = 0;
+    player.jumping = false;
+  }
+
+  obstacles.forEach(o => o.x -= speed);
+  obstacles = obstacles.filter(o => o.x + o.width > 0);
+
+  // collision
+  for (const o of obstacles) {
+    if (
+      player.x < o.x + o.width &&
+      player.x + player.width > o.x &&
+      player.y + player.height > o.y
+    ) {
+      gameOver = true;
+      msgEl.textContent = 'গেম ওভার! আবার শুরু করতে ক্লিক করুন বা স্পেস চাপুন';
+    }
+  }
+
+  score = Math.floor(frame / 10);
+  scoreEl.textContent = 'স্কোর: ' + score;
+}
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // ground
+  ctx.fillStyle = '#8B5A2B';
+  ctx.fillRect(0, groundY + 40, canvas.width, 20);
+
+  // player
+  ctx.fillStyle = '#E63946';
+  ctx.fillRect(player.x, player.y, player.width, player.height);
+
+  // obstacles
+  ctx.fillStyle = '#2A9D8F';
+  obstacles.forEach(o => {
+    ctx.fillRect(o.x, o.y, o.width, o.height);
+  });
+}
+
+function loop() {
+  update();
+  draw();
+  requestAnimationFrame(loop);
+}
+
+loop();
+</script>
+</body>
+</html>
